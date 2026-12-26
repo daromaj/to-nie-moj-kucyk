@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#2c8a4a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>To Nie Mój Kucyk! — Laboratorium MLP</title>
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ręcznie malowane zieloną kredką tło 1:1 jak w logo gry -->
+  <canvas id="chalk-bg" aria-hidden="true"></canvas>
+
+  <!-- Warstwa powiadomień (Odznaki, alerty), efektów 60fps Canvas i banera komiksowego -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  <div id="day-banner" class="day-banner hidden" aria-live="polite">
+    <div class="day-banner-card sketch-box">
+      <strong id="day-banner-title">DZIEŃ 1</strong>
+      <span id="day-banner-sub">Pierwsza zmiana przy wyjściu!</span>
+    </div>
+  </div>
+
+  <!-- Nakładka orientacji poziomej dla telefonów -->
+  <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-modal="true" aria-label="Obróć telefon pionowo">
+    <div class="rotate-card sketch-box">
+      <div class="rotate-icon" aria-hidden="true">📱↻</div>
+      <h2>Obróć telefon pionowo!</h2>
+      <p>Ta gra została zaprojektowana do wygodnej gry jedną ręką w pionie — wtedy okienko i wszystkie narzędzia mieszczą się na jednym ekranie!</p>
+      <button id="btn-dismiss-rotate" class="sketch-btn btn-yellow">Graj mimo to w poziomie</button>
+    </div>
+  </div>
+
+  <!-- ================= EKRAN STARTOWY ================= -->
+  <section id="title-screen" class="screen active">
+    <div class="title-card sketch-box">
+      <div class="logo-tape-wrap">
+        <div class="tape tape-left"></div>
+        <div class="tape tape-right"></div>
+        <span class="edition-ribbon" aria-hidden="true">★ EDYCJA MISTRZA • 6 PIĘTER ★</span>
+        <img src="assets/logo.jpg" alt="Logo gry To Nie Mój Kucyk" class="game-logo" />
+      </div>
+
+      <h1 class="game-title">TO NIE MÓJ KUCYK!</h1>
+      <p class="game-subtitle">🧪 Laboratorium MLP (Piętra 0 do -5) • Strażnik Wyjścia 🦄</p>
+
+      <p class="mobile-pitch">Pilnuj wyjścia z laboratorium! Sprawdzaj kucyki i łap psotne Eksperymenty w przebraniu!</p>
+
+      <div class="how-to-box sketch-paper">
+        <h2>Jak grać?</h2>
+        <ul>
+          <li>🔍 Kucyki chcą <strong>wyjść z laboratorium</strong> — ale czasem podszywa się pod nie psotny <strong>Eksperyment!</strong> Może mieć maź, spiralne oczy, fałszywą kartę ID, dziwne odpowiedzi albo odmówić podania karty!</li>
+          <li>📁 Sprawdzaj kucyki w <strong>Folderach Pięter (0..-5)</strong>, na <strong>Liście Wyjść</strong>, <strong>Skanerem Magii</strong> i przez <strong>Telefon</strong>.</li>
+          <li>🔒 Jeśli to Eksperyment: kliknij <strong>ZAMKNIJ OKIENKO</strong>, a potem zadzwoń w <strong>Telefonie</strong> po <strong>Ekipę Przeczyszczającą (3312)</strong>! Po <strong>5 sekundach</strong> teren będzie czysty!</li>
+        </ul>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start-story" class="sketch-btn btn-green btn-big btn-cta-shine">▶ KAMPANIA (4 DNI + SCENKI)</button>
+        <button id="btn-start-endless" class="sketch-btn btn-purple">∞ TRYB NIESKOŃCZONY</button>
+        <button id="btn-open-almanach" class="sketch-btn btn-yellow">
+          <span class="lbl-full">📖 KSIĘGA KUCYKÓW</span>
+          <span class="lbl-short">📖 Księga</span>
+        </button>
+        <button id="btn-open-ranking" class="sketch-btn btn-blue">
+          <span class="lbl-full">🏅 RANKING GRACZY</span>
+          <span class="lbl-short">🏅 Ranking</span>
+        </button>
+        <button id="btn-replay-prologue" class="sketch-btn btn-orange">
+          <span class="lbl-full">🎬 WSTĘP (KOMIKS)</span>
+          <span class="lbl-short">🎬 Komiks</span>
+        </button>
+        <button id="btn-title-help" class="sketch-btn btn-blue mobile-only-btn">❓ Zasady</button>
+      </div>
+
+      <!-- Kompaktowy pasek odznak na małych telefonach (otwiera modal z pełną listą) -->
+      <button id="btn-open-trophies" type="button" class="mobile-trophy-bar sketch-paper">
+        <span>🏆 Odznaki: <strong id="ach-count-mobile">0/8</strong></span>
+        <span>⭐ <strong id="best-score-mobile">0</strong> pkt</span>
+        <span>∞ Fala <strong id="best-wave-mobile">0</strong></span>
+      </button>
+
+      <!-- Pełna półka z odznakami (Desktop i tablet) -->
+      <div id="trophy-shelf" class="trophy-shelf sketch-paper">
+        <div class="trophy-header">
+          <strong>🏆 Twoje Odznaki (<span id="ach-count-val">0/8</span>)</strong>
+          <div class="trophy-records">
+            <span>⭐ Rekord: <strong id="best-score-val">0</strong> pkt</span>
+            <span>∞ Najlepsza fala: <strong id="best-wave-val">0</strong></span>
+          </div>
+        </div>
+        <div id="badges-row" class="badges-row"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= GŁÓWNY EKRAN GRY ================= -->
+  <section id="game-screen" class="screen">
+    <!-- Górny pasek stanu -->
+    <header class="top-bar sketch-box">
+      <div class="brand-mini">
+        <img src="assets/logo.jpg" alt="Logo" class="mini-logo" />
+        <div class="brand-text">
+          <strong id="hud-mode">DZIEŃ 1 / 4</strong>
+          <span id="hud-progress" class="hud-sub">Kucyk 1 z 4</span>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill shields-pill" title="Tarcze Bezpieczeństwa Laboratorium">
+          <span id="hud-shields" class="shields-display" aria-label="Tarcze bezpieczeństwa">🛡️🛡️🛡️</span>
+        </div>
+        <div class="stat-pill">⭐ <strong id="hud-score">0</strong></div>
+        <div id="hud-streak-pill" class="stat-pill streak-pill hidden">🔥 x<strong id="hud-streak">0</strong></div>
+        <div class="stat-pill hide-mobile-hud">🧹 <strong id="hud-caught">0</strong></div>
+        <div class="stat-pill hide-mobile-hud">🦄 <strong id="hud-safe">0</strong></div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-music" class="sketch-btn btn-small hud-icon-btn hide-narrow" title="Włącz / wyłącz muzyczkę" aria-label="Muzyka">🎵</button>
+        <button id="btn-mute" class="sketch-btn btn-small hud-icon-btn" title="Włącz / wyłącz wszystkie dźwięki" aria-label="Dźwięk">🔊</button>
+        <button id="btn-help" class="sketch-btn btn-small hud-icon-btn" title="Zasady gry" aria-label="Pomoc">❓</button>
+        <button id="btn-menu" class="sketch-btn btn-small hud-icon-btn" title="Powrót do menu" aria-label="Menu">🏠</button>
+      </div>
+    </header>
+
+    <!-- Tło przyciemniające za wysuwaną szufladą narzędzi na telefonie -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- Główny układ: Okienko Strażnika + Biurko (na telefonie szuflada dolna) -->
+    <main class="booth-layout">
+      <!-- LEWA STRONA (NA TELEFONIE: CAŁY GŁÓWNY EKRAN): OKIENKO WYJŚCIA -->
+      <section class="window-column">
+        <div class="lab-window-frame sketch-box">
+          <div class="window-header">
+            <span class="exit-sign">
+              <span class="lbl-full">🚪 WYJŚCIE Z LABORATORIUM</span>
+              <span class="lbl-short">🚪 WYJŚCIE</span>
+            </span>
+            <div class="window-header-right">
+              <button id="btn-mystery-note" type="button" class="mystery-note-pill hidden" title="Otwórz tajemniczą notatkę na biurku!">🕵️‍♀️ Notatka</button>
+              <span id="visitor-tag" class="status-tag">Oczekiwanie...</span>
+            </div>
+          </div>
+
+          <div id="window-viewport" class="window-viewport">
+            <!-- Ręcznie rysowane tło korytarza laboratorium (kolby, monitory, kable, plakaty!) z delikatną paralaksą -->
+            <div id="lab-corridor-bg" class="lab-corridor-bg">
+              <svg class="lab-corridor-svg" viewBox="0 0 560 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <!-- Panele ścienne laboratorium + lamperia -->
+                <rect x="0" y="0" width="560" height="320" fill="none"/>
+                <line x1="0" y1="226" x2="560" y2="226" stroke="#0d0d0d" stroke-width="3" opacity="0.5"/>
+                <rect x="0" y="226" width="560" height="94" fill="#1e5c31" opacity="0.45"/>
+
+                <!-- Kable i rury techniczne pod sufitem -->
+                <path d="M0,18 L560,18" stroke="#2c333d" stroke-width="9"/>
+                <path d="M0,18 L560,18" stroke="#080808" stroke-width="2.5" stroke-dasharray="18 6"/>
+                <path d="M-10,28 Q75,58 148,26 Q210,4 285,36 Q370,66 446,24 Q505,4 570,30" fill="none" stroke="#181c22" stroke-width="5.5" stroke-linecap="round"/>
+                <path d="M-10,36 Q84,68 156,34 Q245,14 316,44 Q395,70 468,30" fill="none" stroke="#4c70c4" stroke-width="3" opacity="0.85" stroke-linecap="round"/>
+
+                <!-- LEWA STRONA: Półka z aparaturą, kolbami i fiolkami! -->
+                <g opacity="0.95" transform="translate(56, 0)">
+                  <rect x="18" y="138" width="136" height="10" rx="3" fill="#5e6570" stroke="#080808" stroke-width="3"/>
+                  <line x1="34" y1="148" x2="28" y2="164" stroke="#080808" stroke-width="3.5" stroke-linecap="round"/>
+                  <line x1="138" y1="148" x2="144" y2="164" stroke="#080808" stroke-width="3.5" stroke-linecap="round"/>
+                  <!-- Kolba stożkowa z błękitnym eliksirem -->
+                  <path d="M40,94 L52,94 L52,108 L64,138 L28,138 L40,108 Z" fill="#e6faff" stroke="#080808" stroke-width="3" stroke-linejoin="round"/>
+                  <path d="M35,121 L57,121 L63,137 L29,137 Z" fill="#4dd0e1" stroke="#080808" stroke-width="2"/>
+                  <circle cx="44" cy="129" r="2.6" fill="#ffffff"/>
+                  <circle cx="50" cy="112" r="2.2" fill="#80deea" class="lab-bubble"/>
+                  <!-- Okrągła kolba fioletowa z bąbelkami -->
+                  <rect x="82" y="96" width="10" height="16" fill="#f3e5f5" stroke="#080808" stroke-width="2.6"/>
+                  <circle cx="87" cy="124" r="15" fill="#ce93d8" stroke="#080808" stroke-width="3"/>
+                  <path d="M74,126 C78,120 96,120 100,126 C98,136 76,136 74,126 Z" fill="#9c27b0" opacity="0.7"/>
+                  <path d="M79,117 Q83,113 88,115" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                  <circle cx="87" cy="86" r="3.5" fill="#ea80fc" stroke="#080808" stroke-width="1.6" class="lab-bubble"/>
+                  <!-- Statyw z probówkami -->
+                  <rect x="112" y="114" width="34" height="24" rx="2" fill="none" stroke="#080808" stroke-width="2.6"/>
+                  <rect x="117" y="102" width="7" height="32" rx="3.5" fill="#80ff72" stroke="#080808" stroke-width="2.2"/>
+                  <rect x="128" y="105" width="7" height="29" rx="3.5" fill="#ffe073" stroke="#080808" stroke-width="2.2"/>
+                  <rect x="139" y="100" width="7" height="34" rx="3.5" fill="#ff80ab" stroke="#080808" stroke-width="2.2"/>
+                  <!-- Żółta karteczka na ścianie po lewej -->
+                  <g transform="translate(26, 174) rotate(-5)">
+                    <rect x="0" y="0" width="84" height="40" rx="4" fill="#fff59d" stroke="#080808" stroke-width="2.8"/>
+                    <rect x="26" y="-6" width="32" height="10" fill="#ffe073" opacity="0.88" stroke="#080808" stroke-width="1.8"/>
+                    <text x="8" y="17" font-family="Patrick Hand, sans-serif" font-size="11.5" font-weight="bold" fill="#080808">UWAGA NA</text>
+                    <text x="8" y="31" font-family="Patrick Hand, sans-serif" font-size="11.5" font-weight="bold" fill="#4a148c">CZARNĄ ŁZĘ!</text>
+                  </g>
+                </g>
+
+                <!-- PRAWA STRONA: Monitor CRT z wykresem magii + plakat bezpieczeństwa! -->
+                <g opacity="0.95" transform="translate(-52, 0)">
+                  <!-- Monitor ścienny -->
+                  <rect x="424" y="96" width="114" height="74" rx="10" fill="#464d57" stroke="#080808" stroke-width="3.6"/>
+                  <rect x="434" y="106" width="94" height="48" rx="5" fill="#132a1b" stroke="#080808" stroke-width="2.6"/>
+                  <polyline points="438,132 454,132 462,116 470,144 478,124 486,132 502,132 510,120 518,132 524,132"
+                            fill="none" stroke="#52ff8b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="lab-ecg"/>
+                  <text x="440" y="118" font-family="Fredoka, sans-serif" font-size="9.5" fill="#9effbe">PIĘTRO 0 • OK</text>
+                  <circle cx="516" cy="161" r="4" fill="#52ff8b" stroke="#080808" stroke-width="1.6" class="lab-led-blink"/>
+                  <circle cx="502" cy="161" r="4" fill="#ffe073" stroke="#080808" stroke-width="1.6"/>
+                  <!-- Kabel zwisający z monitora -->
+                  <path d="M482,170 Q492,202 526,204 Q548,204 558,224" fill="none" stroke="#181c22" stroke-width="4" stroke-linecap="round"/>
+                  <!-- Mała tabliczka alarmowa 3312 -->
+                  <g transform="translate(442, 180) rotate(4)">
+                    <rect x="0" y="0" width="88" height="32" rx="5" fill="#ffeef0" stroke="#080808" stroke-width="2.6"/>
+                    <text x="9" y="14" font-family="Fredoka, sans-serif" font-size="10.5" font-weight="bold" fill="#c62828">🚨 EKIPA:</text>
+                    <text x="16" y="27" font-family="Fredoka, sans-serif" font-size="13" font-weight="bold" fill="#080808">TEL. 3312</text>
+                  </g>
+                </g>
+              </svg>
+              <div class="lab-light-cone"></div>
+              <div class="lab-motes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <div class="lab-stripe"></div>
+              <div class="lab-poster">UWAGA! KONTROLA WYJŚCIA</div>
+            </div>
+
+            <!-- Nastrojowe nocne oświetlenie i migotanie lampy w korytarzu -->
+            <div id="night-vignette" class="night-vignette" aria-hidden="true"></div>
+
+            <!-- Plamy ciemnego magicznego atramentu po ucieczce Eksperymentu („Czarna Łza”) -->
+            <div id="ink-splatters" class="ink-splatters" aria-hidden="true"></div>
+
+            <!-- Kucyk przy okienku (kliknij go dla zabawnej reakcji!) -->
+            <div id="pony-stage" class="pony-stage" title="Kliknij kucyka, żeby zapukać w szybkę!"></div>
+
+            <!-- Skaner Magii (laserowa wiązka z poświatą) -->
+            <div id="scanner-beam" class="scanner-beam hidden"></div>
+
+            <!-- Błysk okienka (glitch / tarcza / błąd) -->
+            <div id="window-flash" class="window-flash hidden" aria-hidden="true"></div>
+
+            <!-- Dymek po puknięciu w szybkę -->
+            <div id="poke-bubble" class="poke-bubble hidden"></div>
+
+            <!-- Szyba + odbicie + głośniczek interkomu + nity ramy -->
+            <div class="glass-glare">
+              <span class="glass-rivet tl"></span>
+              <span class="glass-rivet tr"></span>
+              <span class="glass-rivet bl"></span>
+              <span class="glass-rivet br"></span>
+              <div class="glass-intercom" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+
+            <!-- Zamknięta metalowa roleta okienka! -->
+            <div id="shutter-overlay" class="shutter-overlay hidden">
+              <div class="shutter-slats"></div>
+              <div id="shutter-cracks" class="shutter-cracks hidden"></div>
+              <div class="shutter-panel">
+                <div id="shutter-title" class="shutter-title">🔒 OKIENKO ZAMKNIĘTE</div>
+                <div id="shutter-sub" class="shutter-sub">Zadzwoń przez <strong>📞 Telefon</strong> po <strong>Ekipę Przeczyszczającą</strong>!</div>
+                <div id="shutter-timer" class="shutter-timer hidden">5</div>
+
+                <button id="btn-shutter-goto-phone" class="sketch-btn btn-red btn-small shutter-phone-shortcut">
+                  📞 Otwórz Telefon (3312)
+                </button>
+
+                <!-- Mini-gra obrony rolety przed Super-Eksperymentem! -->
+                <div id="boss-defense-box" class="boss-defense-box hidden">
+                  <div class="shield-bar-wrap">
+                    <div id="shield-bar-fill" class="shield-bar-fill" style="width: 0%;"></div>
+                  </div>
+                  <button id="btn-boost-shield" class="sketch-btn btn-purple boost-btn">
+                    <span>⚡ WZMOCNIJ POLE SIŁOWE! (<strong id="boost-count">0</strong>/<strong id="boost-needed">6</strong>)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Otwarta śluza (po naciśnięciu WYPUŚĆ) -->
+            <div id="exit-overlay" class="exit-overlay hidden">
+              <div class="exit-banner">✅ ŚLUZA OTWARTA — MIŁEGO DNIA!</div>
+            </div>
+
+            <!-- Pływająca odznaka serii combo w okienku -->
+            <div id="combo-pill" class="combo-pill hidden" aria-live="polite">🔥 SERIA x2</div>
+
+            <!-- Komiksowa pieczątka przybijana na szybie okienka! -->
+            <div id="glass-stamp" class="glass-stamp hidden" aria-hidden="true">✓ ZATWIERDZONO!</div>
+          </div>
+
+          <!-- Dymek z rozmową + przyciski badania -->
+          <div class="dialogue-area sketch-paper">
+            <div id="scanner-result-pill" class="scanner-result-pill hidden"></div>
+            <p id="dialogue-text" class="dialogue-text">Ktoś puka do okienka wyjścia...</p>
+            <div class="question-buttons">
+              <button id="btn-ask-badge" class="sketch-btn btn-blue btn-small">
+                <span class="lbl-full">🪪 Poproś o kartę ID</span>
+                <span class="lbl-short">🪪 Karta ID</span>
+              </button>
+              <button id="btn-ask-work" class="sketch-btn btn-yellow btn-small">
+                <span class="lbl-full">💬 „Co robiłeś(aś)?”</span>
+                <span class="lbl-short">💬 Zapytaj</span>
+              </button>
+              <button id="btn-scan-pony" class="sketch-btn btn-purple btn-small">
+                <span class="lbl-full">🧪 Skaner Magii</span>
+                <span class="lbl-short">🧪 Skaner</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Przyciski sterowania okienkiem i śluzą -->
+          <div class="decision-bar">
+            <button id="btn-allow" class="sketch-btn btn-green decision-btn">
+              <span>✅ WYPUŚĆ</span>
+              <small>Prawdziwy kucyk</small>
+            </button>
+            <button id="btn-shutter" class="sketch-btn btn-red decision-btn">
+              <span id="shutter-btn-label">🔒 ZAMKNIJ OKIENKO</span>
+              <small id="shutter-btn-sub">Gdy to Eksperyment!</small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRAWA STRONA (NA TELEFONIE: WYSUWANA SZUFLADA NARZĘDZI POD KCIUKIEM) -->
+      <section id="desk-column" class="desk-column" aria-label="Narzędzia na biurku">
+        <div id="mobile-drawer-header" class="mobile-drawer-header">
+          <div class="drawer-grabber" aria-hidden="true"></div>
+          <div class="drawer-header-bar">
+            <strong id="mobile-drawer-title">🪪 Karta ID z okienka</strong>
+            <button id="btn-close-drawer" class="sketch-btn btn-small drawer-close-btn" aria-label="Zamknij szufladę">✖</button>
+          </div>
+        </div>
+
+        <div class="drawer-scroll-body">
+          <!-- Karta ID podana przez kucyka -->
+          <div id="badge-slot" class="badge-slot sketch-box">
+            <div class="slot-header">
+              <span>🪪 KARTA ID Z OKIENKA</span>
+              <span id="badge-status-hint" class="mini-hint">Poproś kucyka o kartę</span>
+            </div>
+            <div id="badge-content" class="badge-empty">
+              Kliknij <strong>„Poproś o kartę ID”</strong>, żeby kucyk podał swój identyfikator przez szparę w szybie!
+            </div>
+          </div>
+
+          <!-- Zakładki narzędzi na biurku -->
+          <div id="desk-tools" class="desk-tools sketch-box">
+            <div class="tool-tabs" role="tablist">
+              <button class="tool-tab active" data-tab="list">📋 Lista Wyjść</button>
+              <button class="tool-tab" data-tab="dossier">📁 Foldery (0..-5)</button>
+              <button class="tool-tab" data-tab="phone">📞 Telefon</button>
+              <button class="tool-tab" data-tab="notes">📝 Notatnik</button>
+            </div>
+
+            <!-- Panel 1: Lista Wyjść na dziś -->
+            <div id="tab-list" class="tool-panel active">
+              <div class="paper-sheet clipboard-sheet">
+                <div class="clipboard-clip" aria-hidden="true"></div>
+                <h3 class="sheet-title">📋 Dzisiejsza Lista Wyjść</h3>
+                <p class="sheet-desc">Tylko te kucyki kończą dziś zmianę i mogą wyjść (każdy wychodzi tylko <strong>raz</strong>!):</p>
+                <ul id="exit-list-ul" class="exit-list"></ul>
+              </div>
+            </div>
+
+            <!-- Panel 2: Foldery Pięter (0, -1, -2, -3, -4, -5) -->
+            <div id="tab-dossier" class="tool-panel">
+              <div class="folder-floor-tabs" id="floor-folder-tabs"></div>
+              <div id="floor-folder-header" class="floor-folder-header"></div>
+              <div class="dossier-layout">
+                <div id="dossier-names" class="dossier-names"></div>
+                <div id="dossier-card" class="dossier-card sketch-paper">
+                  Wybierz piętro i kucyka, aby otworzyć jego oficjalne akta.
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: Telefon (Ekipa Przeczyszczająca + 6 pięter) -->
+            <div id="tab-phone" class="tool-panel">
+              <div class="phone-panel sketch-paper">
+                <div class="phone-headset-bar">
+                  <span class="phone-title-pill">☎️ CENTRALA LAB</span>
+                  <span class="phone-signal-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+                <h3 class="sheet-title">📞 Telefon Laboratoryjny</h3>
+
+                <div class="cleanup-call-box">
+                  <button id="btn-call-cleanup" class="sketch-btn btn-red cleanup-btn">
+                    🚨 ZADZWOŃ: EKIPA PRZECZYSZCZAJĄCA (3312)
+                  </button>
+                  <small class="cleanup-hint">Zamknij najpierw okienko, a potem zadzwoń — po 5 s teren będzie czysty!</small>
+                </div>
+
+                <p class="sheet-desc" style="margin-top:8px;">Lub zadzwoń na piętro, żeby sprawdzić czy kucyk wciąż tam pracuje:</p>
+                <div id="phone-sectors" class="phone-sectors"></div>
+                <div id="phone-log" class="phone-log">
+                  Wybierz numer powyżej, aby zadzwonić...
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 4: Notatnik Detektywa -->
+            <div id="tab-notes" class="tool-panel">
+              <div class="paper-sheet">
+                <div id="mystery-note-box" class="mystery-note-box hidden">
+                  <div class="mystery-note-title">🕵️‍♀️ Tajemnicza notatka ze wczorajszej zmiany:</div>
+                  <p id="mystery-note-text" class="mystery-note-text"></p>
+                </div>
+                <h3 class="sheet-title">📝 Lista Kontrolna Strażnika</h3>
+                <p class="sheet-desc">Zaznaczaj, co już sprawdziłeś(aś) u tego kucyka:</p>
+                <div class="checklist">
+                  <label><input type="checkbox" class="note-check" /> Wygląd (grzywa, oczy, róg/skrzydła, brak mazi)</label>
+                  <label><input type="checkbox" class="note-check" /> Zachowanie + Skaner Magii (czy nie dziwnie?)</label>
+                  <label><input type="checkbox" class="note-check" /> Karta ID (zdjęcie, imię, ID, piętro, Cutie Mark, pieczęć)</label>
+                  <label><input type="checkbox" class="note-check" /> Jest na Liście Wyjść i jeszcze dziś nie wyszedł(a)</label>
+                  <label><input type="checkbox" class="note-check" /> Sprawdzono telefonicznie na jego piętrze</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- DOLNY PASEK ZAKŁADEK POD KCIUKIEM (TYLKO TELEFON / TABLET <= 900px) -->
+    <nav id="mobile-tool-dock" class="mobile-tool-dock" aria-label="Narzędzia strażnika">
+      <button type="button" class="dock-btn" data-drawer="badge">
+        <span class="dock-ico">🪪</span>
+        <span class="dock-lbl">Karta</span>
+        <span id="dock-badge-dot" class="dock-dot hidden" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="dock-btn" data-drawer="list">
+        <span class="dock-ico">📋</span>
+        <span class="dock-lbl">Lista</span>
+      </button>
+      <button type="button" class="dock-btn" data-drawer="dossier">
+        <span class="dock-ico">📁</span>
+        <span class="dock-lbl">Akta</span>
+      </button>
+      <button type="button" class="dock-btn" data-drawer="phone">
+        <span class="dock-ico">📞</span>
+        <span class="dock-lbl">Tel.</span>
+      </button>
+      <button type="button" class="dock-btn" data-drawer="notes">
+        <span class="dock-ico">📝</span>
+        <span class="dock-lbl">Not.</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- MODAL: WYNIK DECYZJI -->
+  <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box">
+      <div id="result-icon" class="result-icon">🎉</div>
+      <h2 id="result-title">Świetna robota!</h2>
+      <p id="result-message" class="result-message"></p>
+      <div id="result-clues" class="result-clues sketch-paper hidden"></div>
+      <button id="btn-next-visitor" class="sketch-btn btn-green btn-big">Następny kucyk ➡</button>
+    </div>
+  </div>
+
+  <!-- MODAL: PODSUMOWANIE DNIA / FALI -->
+  <div id="day-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box">
+      <div id="day-grade" class="day-grade">S</div>
+      <h2 id="day-title">Koniec zmiany!</h2>
+      <div id="day-rank-title" class="day-rank-title"></div>
+      <p id="day-summary" class="result-message"></p>
+      <div id="day-stats-box" class="result-clues sketch-paper"></div>
+      <div id="day-rank-form" class="rank-save-box sketch-paper">
+        <input id="day-rank-name" type="text" maxlength="20" placeholder="Twoje imię (np. Iskierka)" class="rank-input" />
+        <button id="btn-day-save-rank" type="button" class="sketch-btn btn-yellow btn-small">🏅 Zapisz w Rankingu</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-next-day" class="sketch-btn btn-green btn-big">▶ Następny dzień</button>
+        <button id="btn-back-menu" class="sketch-btn btn-purple">🏠 Menu główne</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KONIEC ZMIANY (PO UTRACIE 3 TARCZ) -->
+  <div id="gameover-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box">
+      <div class="result-icon">🖤</div>
+      <h2 id="gameover-title">Czarna Łza opanowała budkę!</h2>
+      <p id="gameover-summary" class="result-message"></p>
+      <div id="gameover-stats" class="result-clues sketch-paper"></div>
+      <div id="gameover-rank-form" class="rank-save-box sketch-paper">
+        <input id="gameover-rank-name" type="text" maxlength="20" placeholder="Twoje imię (np. Iskierka)" class="rank-input" />
+        <button id="btn-gameover-save-rank" type="button" class="sketch-btn btn-yellow btn-small">🏅 Zapisz w Rankingu</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-retry-shift" class="sketch-btn btn-green btn-big">🔄 Spróbuj jeszcze raz!</button>
+        <button id="btn-gameover-menu" class="sketch-btn btn-purple">🏠 Menu główne</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WPISZ SWÓJ NICK PRZED STARTEM GRY -->
+  <div id="nick-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box" style="max-width:440px;">
+      <div class="result-icon">🪪</div>
+      <h2>Jak masz na imię, Strażniku?</h2>
+      <p class="result-message" style="margin-bottom:12px;">Wpisz swój nick — zapiszemy Twój wynik w <strong>Rankingu Graczy</strong>!</p>
+      <input id="start-nick-input" type="text" maxlength="20" placeholder="Wpisz swój nick (np. Iskierka)" class="rank-input" style="width:100%;margin-bottom:14px;text-align:center;font-size:1.15rem;" />
+      <div class="modal-actions">
+        <button id="btn-nick-confirm" type="button" class="sketch-btn btn-green btn-big">▶ Zaczynamy!</button>
+        <button id="btn-nick-cancel" type="button" class="sketch-btn btn-small">Anuluj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RANKING GRACZY (WSPÓLNY W SIECI LOKALNEJ) -->
+  <div id="ranking-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card ranking-card sketch-box">
+      <div class="almanach-header">
+        <h2>🏅 Ranking Graczy</h2>
+        <button id="btn-close-ranking" class="sketch-btn btn-small" aria-label="Zamknij">✖</button>
+      </div>
+      <p class="almanach-summary">Najlepsi Strażnicy Wyjścia z Laboratorium MLP:</p>
+      <div id="ranking-list" class="ranking-list sketch-paper">
+        Ładowanie rankingu…
+      </div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button id="btn-close-ranking-bottom" class="sketch-btn btn-blue">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ODZNAKI STRAŻNIKA (TELEFON) -->
+  <div id="trophies-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box">
+      <div class="almanach-header">
+        <h2>🏆 Twoje Odznaki</h2>
+        <button id="btn-close-trophies" class="sketch-btn btn-small" aria-label="Zamknij">✖</button>
+      </div>
+      <p id="trophies-modal-records" class="almanach-summary"></p>
+      <div id="trophies-modal-list" class="trophies-modal-list"></div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button id="btn-close-trophies-bottom" class="sketch-btn btn-blue">Zamknij 👍</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KSIĘGA KUCYKÓW (ALMANACH LABORATORIUM) -->
+  <div id="almanach-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card almanach-card sketch-box">
+      <div class="almanach-header">
+        <h2>📖 Księga Kucyków</h2>
+        <button id="btn-close-almanach" class="sketch-btn btn-small" aria-label="Zamknij">✖</button>
+      </div>
+      <p id="almanach-summary" class="almanach-summary"></p>
+      <div id="almanach-grid" class="almanach-grid"></div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button id="btn-close-almanach-bottom" class="sketch-btn btn-blue">Zamknij Księgę 👍</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: POMOC / ZASADY -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sketch-box">
+      <h2>🔍 Ściągawka Strażnika</h2>
+      <div class="help-audio-row">
+        <button id="btn-help-music" class="sketch-btn btn-yellow btn-small">🎵 Muzyczka: WŁĄCZONA</button>
+      </div>
+      <div class="result-clues sketch-paper" style="text-align:left;">
+        <p style="margin-top:0;"><strong>Jak rozpoznać Eksperyment?</strong></p>
+        <ul>
+          <li>😬 <strong>Dziwne zachowanie</strong>, <strong>odmowa podania karty ID</strong> lub kliknięcie kucyka wywołuje podejrzaną reakcję!</li>
+          <li>🧪 <strong>Skaner Magii</strong> wykrywa ślady magii na futrze — ale papierowe fałszywki (błędy na ID, Lista Wyjść, Telefon) musisz sprawdzić sam(a)!</li>
+          <li>🟣 <strong>Wygląd:</strong> ciemny atrament Czarnej Łzy, ciemne „puste” oczy z maleńką źrenicą, zły kolor oczu, sierści lub pasma w grzywie, brak rogu/skrzydeł albo dodatkowy róg, brak dodatków lub piegów.</li>
+          <li>🪪 <strong>Karta ID:</strong> dziwne zdjęcie z mazią, literówka w imieniu, zły kod ID, złe piętro (0..-5), zły Cutie Mark lub podejrzana pieczęć.</li>
+          <li>📋 <strong>Lista Wyjść i Telefon:</strong> brak na liście, kucyk <strong>już wcześniej wyszedł</strong> (sobowtór!) albo telefon na piętro potwierdza, że wciąż tam pracuje!</li>
+        </ul>
+        <p style="margin:8px 0 0;"><strong>Co zrobić z Eksperymentem?</strong><br/>1️⃣ Kliknij <strong>🔒 ZAMKNIJ OKIENKO</strong>.<br/>2️⃣ Otwórz <strong>📞 Telefon</strong> i zadzwoń po <strong>🚨 Ekipę Przeczyszczającą (3312)</strong>.<br/>3️⃣ Poczekaj <strong>5 sekund</strong> — a jeśli to <strong>Super-Eksperyment</strong>, szybko klikaj <strong>⚡ WZMOCNIJ POLE SIŁOWE</strong>!</p>
+      </div>
+      <button id="btn-close-help" class="sketch-btn btn-blue">Rozumiem! 👍</button>
+    </div>
+  </div>
+
+  <!-- MODAL: SCENKA POBOCZNA / PROLOG KOMIKSOWY (1:1 W STYLU LOGO) -->
+  <div id="cutscene-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card cutscene-card sketch-box">
+      <div class="cutscene-header-row">
+        <h2 id="cutscene-title" class="cutscene-title">📖 SCENKA</h2>
+        <span id="cutscene-counter" class="cutscene-counter">1/8</span>
+      </div>
+      <div id="cutscene-dots" class="cutscene-dots" role="progressbar" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1"></div>
+      <div id="cutscene-art" class="cutscene-art"></div>
+      <div class="cutscene-dialogue sketch-paper">
+        <strong id="cutscene-speaker" class="cutscene-speaker"></strong>
+        <p id="cutscene-text" class="cutscene-text"></p>
+      </div>
+      <div class="cutscene-actions">
+        <button id="btn-cutscene-prev" class="sketch-btn btn-yellow btn-small">⬅ Wstecz</button>
+        <button id="btn-cutscene-next" class="sketch-btn btn-green btn-big">Dalej ➡</button>
+        <button id="btn-cutscene-skip" class="sketch-btn btn-small">Pomiń</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/ponies.js"></script>
+  <script src="js/cutscenes.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
