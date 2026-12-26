@@ -788,7 +788,17 @@ input, textarea, select {
 
 /* Chód / podskok przy wejściu kucyka (60fps composite-only transform + opacity!) */
 .pony-stage.trot-in {
-  animation: ponyTrotIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ponyTrotIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pony-stage.turn-to-front {
+  animation: ponyTurnFront 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ponyTurnFront {
+  0% { transform: scale3d(0.76, 1.03, 1); }
+  55% { transform: scale3d(1.04, 0.98, 1); }
+  100% { transform: scale3d(1, 1, 1); }
 }
 
 @keyframes ponyTrotIn {
@@ -3844,4 +3854,166 @@ input, textarea, select {
     rgba(16, 6, 26, 0.52) 66%,
     rgba(8, 3, 14, 0.78) 100%
   );
+}
+
+/* ================= EFEKTY SEZONOWE (ŚWIĘTA / LATO / HALLOWEEN) ================= */
+.season-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 38;
+  overflow: hidden;
+}
+
+.season-title-btn {
+  background: #fff9db;
+  color: #1c1917;
+}
+
+/* ❄️ ŚWIĘTA: padający śnieg + kolorowe lampki na górze */
+.holiday-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 2px 10px;
+}
+
+.holiday-bulb {
+  width: 11px;
+  height: 15px;
+  border-radius: 50% 50% 55% 55%;
+  border: 2px solid #080808;
+  box-shadow: 0 0 12px currentColor;
+  animation: bulbTwinkle 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes bulbTwinkle {
+  0% { opacity: 0.55; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.08); }
+}
+
+.snowflake {
+  position: absolute;
+  top: -36px;
+  color: #ffffff;
+  text-shadow: 0 0 6px rgba(180, 230, 255, 0.9), 0 1px 2px rgba(0, 0, 0, 0.35);
+  user-select: none;
+  will-change: transform;
+  animation-name: snowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snowFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% { opacity: 0.95; }
+  50% {
+    transform: translate3d(var(--sway, 26px), 50vh, 0) rotate(180deg);
+    opacity: 0.9;
+  }
+  92% { opacity: 0.85; }
+  100% {
+    transform: translate3d(calc(var(--sway, 26px) * -0.5), 110vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* ☀️ LATO: promienne słoneczko w rogu + ciepłe pyłki światła */
+.summer-sun {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 0 18px rgba(255, 213, 79, 0.85));
+  animation: sunFloat 4s ease-in-out infinite;
+}
+
+.summer-sun-rays {
+  transform-origin: 50px 50px;
+  animation: sunSpin 16s linear infinite;
+}
+
+@keyframes sunSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sunFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(4px) scale(1.04); }
+}
+
+.sun-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff9c4 0%, #ffd54f 60%, rgba(255, 213, 79, 0) 100%);
+  opacity: 0.65;
+  animation: moteDrift 7s ease-in-out infinite alternate;
+}
+
+@keyframes moteDrift {
+  0% { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0.35; }
+  100% { transform: translate3d(24px, -28px, 0) scale(1.2); opacity: 0.8; }
+}
+
+/* 🦇 HALLOWEEN: latające nietoperze + jesienna poświata księżyca */
+.halloween-moon {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3c4 0%, #ffb74d 62%, #fb8c00 100%);
+  border: 3px solid #080808;
+  box-shadow: 0 0 26px rgba(255, 152, 0, 0.65);
+  opacity: 0.9;
+}
+
+.halloween-bat {
+  position: absolute;
+  left: -80px;
+  width: 48px;
+  height: 26px;
+  will-change: transform;
+  animation-name: batFly;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.halloween-bat svg {
+  width: 100%;
+  height: 100%;
+  animation: batFlap 0.42s ease-in-out infinite alternate;
+}
+
+@keyframes batFly {
+  0% {
+    transform: translate3d(-10vw, 0, 0) scale(var(--bat-scale, 1));
+    opacity: 0;
+  }
+  8% { opacity: 0.95; }
+  35% {
+    transform: translate3d(34vw, -22px, 0) scale(var(--bat-scale, 1)) rotate(-5deg);
+  }
+  70% {
+    transform: translate3d(74vw, 18px, 0) scale(var(--bat-scale, 1)) rotate(4deg);
+  }
+  92% { opacity: 0.95; }
+  100% {
+    transform: translate3d(115vw, -12px, 0) scale(var(--bat-scale, 1));
+    opacity: 0;
+  }
+}
+
+@keyframes batFlap {
+  0% { transform: scaleY(1); }
+  100% { transform: scaleY(0.62); }
 }

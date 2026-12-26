@@ -90,6 +90,7 @@
 
   const btnAskBadge = document.getElementById('btn-ask-badge');
   const btnAskWork = document.getElementById('btn-ask-work');
+  const btnAskChat = document.getElementById('btn-ask-chat');
   const btnScanPony = document.getElementById('btn-scan-pony');
   const btnAllow = document.getElementById('btn-allow');
   const btnShutter = document.getElementById('btn-shutter');
@@ -902,13 +903,19 @@
         audio.scannerAlert();
         scannerResultPill.classList.add('warn');
         scannerResultPill.textContent = '⚠️ SKAN: Wykryto dziwną magię! Przyjrzyj się!';
+        if (current.scannerReaction) {
+          dialogueText.textContent = `„${current.scannerReaction}”`;
+        }
         ponyStage.classList.remove('fake-glitch');
         void ponyStage.offsetWidth;
         ponyStage.classList.add('fake-glitch');
         if (fx) fx.flashWindow('rgba(234, 128, 252, 0.42)');
       } else {
         audio.scannerClean();
-        scannerResultPill.textContent = '✅ SKAN: Brak mazi (sprawdź ID, Listę i Tel!)';
+        scannerResultPill.textContent = '✅ SKAN: Czysty (sprawdź ID, Listę i Tel!)';
+        if (current.scannerReaction) {
+          dialogueText.textContent = `„${current.scannerReaction}”`;
+        }
       }
     }, 680);
   }
@@ -930,7 +937,11 @@
       fx.sparkleBurst(rect.left + rect.width * 0.5, rect.top + rect.height * 0.45, isWeird, 12);
     }
 
-    pokeBubble.textContent = `💬 „${v.pokeLine}”`;
+    const pokePool = (v.pokePool && v.pokePool.length) ? v.pokePool : [v.pokeLine];
+    const line = pokePool[state.pokeIndex % pokePool.length];
+    state.pokeIndex = (state.pokeIndex || 0) + 1;
+
+    pokeBubble.textContent = `💬 „${line}”`;
     pokeBubble.classList.remove('hidden');
 
     // Krótka zaskoczona mina po puknięciu w szybkę!
@@ -979,7 +990,11 @@
       btnAllow.disabled = true;
       btnAskBadge.disabled = true;
       btnAskWork.disabled = true;
+      if (btnAskChat) btnAskChat.disabled = true;
       btnScanPony.disabled = true;
+      if (state.currentVisitor && state.currentVisitor.shutterReaction) {
+        dialogueText.textContent = `(zza rolety) „${state.currentVisitor.shutterReaction}”`;
+      }
       phoneTabBtn.classList.add('pulse-tab');
       if (dockPhoneBtn) dockPhoneBtn.classList.add('pulse-tab');
       closeMobileDrawer();
@@ -995,6 +1010,7 @@
       btnAllow.disabled = false;
       btnAskBadge.disabled = state.badgeRequested;
       btnAskWork.disabled = state.workAsked;
+      if (btnAskChat) btnAskChat.disabled = state.chatIndex >= 3;
       btnScanPony.disabled = state.scanned;
       phoneTabBtn.classList.remove('pulse-tab');
       if (dockPhoneBtn) dockPhoneBtn.classList.remove('pulse-tab');
@@ -1464,6 +1480,8 @@
     state.currentVisitor = visitor;
     state.badgeRequested = false;
     state.workAsked = false;
+    state.chatIndex = 0;
+    state.pokeIndex = 0;
     state.scanned = false;
     state.calledFloorThisVisitor = false;
     state.shutterClosed = false;
@@ -1491,6 +1509,7 @@
     windowViewport.classList.remove('power-flicker', 'alert-beacon', 'super-creep-dark');
     btnAskBadge.classList.remove('btn-done-check');
     btnAskWork.classList.remove('btn-done-check');
+    if (btnAskChat) btnAskChat.classList.remove('btn-done-check');
     btnScanPony.classList.remove('btn-done-check');
 
     shutterBtnLabel.textContent = '🔒 ZAMKNIJ OKIENKO';
@@ -1510,6 +1529,13 @@
 
     btnAskBadge.disabled = false;
     btnAskWork.disabled = false;
+    if (btnAskChat) {
+      btnAskChat.disabled = false;
+      const fullLbl = btnAskChat.querySelector('.lbl-full');
+      const shortLbl = btnAskChat.querySelector('.lbl-short');
+      if (fullLbl) fullLbl.textContent = '🗣️ Porozmawiaj';
+      if (shortLbl) shortLbl.textContent = '🗣️ Pogadaj';
+    }
     btnScanPony.disabled = false;
     btnAllow.disabled = false;
     btnShutter.disabled = false;
@@ -1518,8 +1544,13 @@
     // Delikatna podpowiedź na samym początku Dnia 1
     btnAskBadge.classList.toggle('hint-glow', state.mode === 'story' && state.day === 1 && state.queueIndex === 0);
 
-    ponyStage.classList.remove('exiting', 'trot-in', 'fake-glitch');
-    ponyStage.innerHTML = renderPonySVG(visitor.pony, visitor.visualMods, { compact: false, animate: true });
+    ponyStage.classList.remove('exiting', 'trot-in', 'turn-to-front', 'fake-glitch');
+    if (state.turnTimeout) {
+      clearTimeout(state.turnTimeout);
+      state.turnTimeout = null;
+    }
+    // Kucyk podchodzi do okienka BOKIEM, a gdy już dojdzie, obraca się do Ciebie przodem!
+    ponyStage.innerHTML = renderPonySVG(visitor.pony, visitor.visualMods, { compact: false, animate: true, view: 'side' });
     void ponyStage.offsetWidth;
     ponyStage.classList.add('trot-in');
 
@@ -1532,12 +1563,21 @@
     if (visitor.isSuperExperiment) {
       // Super-Eksperyment zaczyna CAŁKIEM NORMALNIE — dopiero gdy NIE wskazujesz go kursorem, powoli odsłania prawdziwą postać!
       visitor.visualMods.superRevealStage = 0;
-      ponyStage.innerHTML = renderPonySVG(visitor.pony, visitor.visualMods, { compact: false, animate: true });
+      ponyStage.innerHTML = renderPonySVG(visitor.pony, visitor.visualMods, { compact: false, animate: true, view: 'side' });
       audio.knock();
       startSuperWatchLoop(visitor);
     } else {
       audio.knock();
     }
+
+    state.turnTimeout = setTimeout(() => {
+      state.turnTimeout = null;
+      if (state.currentVisitor !== visitor || state.decided || state.shutterClosed) return;
+      ponyStage.classList.remove('trot-in');
+      ponyStage.innerHTML = renderPonySVG(visitor.pony, visitor.visualMods, { compact: false, animate: true, view: 'front' });
+      void ponyStage.offsetWidth;
+      ponyStage.classList.add('turn-to-front');
+    }, 560);
   }
 
   function requestBadge() {
@@ -1566,6 +1606,9 @@
     }
 
     audio.paper();
+    if (v.badgeHandoverLine) {
+      dialogueText.textContent = `„${v.badgeHandoverLine}”`;
+    }
     const cutieInfo = CUTIE_MARKS[v.badge.cutieMark];
 
     badgeStatusHint.textContent = 'Porównaj z folderem piętra!';
@@ -1640,6 +1683,39 @@
     btnAskWork.classList.add('btn-done-check');
   }
 
+  function chatWithPony() {
+    if (!state.currentVisitor || state.shutterClosed || state.decided) return;
+    const v = state.currentVisitor;
+    const pool = (v.chatPool && v.chatPool.length) ? v.chatPool : [v.greeting];
+    const maxChats = Math.min(3, pool.length);
+    if (state.chatIndex >= maxChats) return;
+
+    const line = pool[state.chatIndex];
+    state.chatIndex += 1;
+
+    if (v.isSuperExperiment || (v.isExperiment && state.chatIndex >= 2)) {
+      audio.weirdGlitch();
+    } else {
+      audio.click();
+    }
+
+    dialogueText.textContent = `„${line}”`;
+
+    if (btnAskChat) {
+      const fullLbl = btnAskChat.querySelector('.lbl-full');
+      const shortLbl = btnAskChat.querySelector('.lbl-short');
+      if (state.chatIndex >= maxChats) {
+        btnAskChat.disabled = true;
+        btnAskChat.classList.add('btn-done-check');
+        if (fullLbl) fullLbl.textContent = '🗣️ Porozmawiano';
+        if (shortLbl) shortLbl.textContent = '🗣️ Koniec';
+      } else {
+        if (fullLbl) fullLbl.textContent = `🗣️ Porozmawiaj (${state.chatIndex}/${maxChats})`;
+        if (shortLbl) shortLbl.textContent = `🗣️ Pogadaj (${state.chatIndex}/${maxChats})`;
+      }
+    }
+  }
+
   function allowExit() {
     if (!state.currentVisitor || state.decided || state.shutterClosed) return;
     closeMobileDrawer();
@@ -1648,16 +1724,24 @@
     btnShutter.disabled = true;
     btnAskBadge.disabled = true;
     btnAskWork.disabled = true;
+    if (btnAskChat) btnAskChat.disabled = true;
     btnScanPony.disabled = true;
 
     const v = state.currentVisitor;
     audio.approve();
+    if (!v.isExperiment && v.exitLine) {
+      dialogueText.textContent = `„${v.exitLine}”`;
+    }
+    if (state.turnTimeout) {
+      clearTimeout(state.turnTimeout);
+      state.turnTimeout = null;
+    }
     if (!v.isSuperExperiment) {
-      ponyStage.innerHTML = renderPonySVG(v.pony, v.visualMods, { compact: false, animate: true, mood: 'happy' });
+      ponyStage.innerHTML = renderPonySVG(v.pony, v.visualMods, { compact: false, animate: true, mood: 'happy', view: 'side' });
     }
     showGlassStamp('✓ ZATWIERDZONO!', 'approved');
     exitOverlay.classList.remove('hidden');
-    ponyStage.classList.remove('trot-in');
+    ponyStage.classList.remove('trot-in', 'turn-to-front');
     ponyStage.classList.add('exiting');
     if (fx) {
       fx.shake(labWindowFrame, 3, 160);
@@ -2042,6 +2126,7 @@
 
   btnAskBadge.addEventListener('click', requestBadge);
   btnAskWork.addEventListener('click', askAboutWork);
+  if (btnAskChat) btnAskChat.addEventListener('click', chatWithPony);
   btnScanPony.addEventListener('click', scanPony);
   btnAllow.addEventListener('click', allowExit);
   btnShutter.addEventListener('click', toggleShutter);
@@ -2700,6 +2785,153 @@
   if (btnDaySaveRank) btnDaySaveRank.addEventListener('click', () => submitRankingScore(dayRankName, btnDaySaveRank));
   if (btnGameoverSaveRank) btnGameoverSaveRank.addEventListener('click', () => submitRankingScore(gameoverRankName, btnGameoverSaveRank));
 
+  // ================= EFEKTY SEZONOWE (ŚWIĘTA / LATO / HALLOWEEN) =================
+  const seasonOverlay = document.getElementById('season-overlay');
+  const btnSeasonHud = document.getElementById('btn-season');
+  const btnSeasonTitle = document.getElementById('btn-season-title');
+  const SEASON_ORDER = ['auto', 'christmas', 'summer', 'halloween', 'none'];
+  let seasonPref = localStorage.getItem('mlp_lab_season_pref') || 'auto';
+  if (!SEASON_ORDER.includes(seasonPref)) seasonPref = 'auto';
+
+  function detectDateSeason() {
+    const now = new Date();
+    const month = now.getMonth() + 1; // 1..12
+    const day = now.getDate();
+    if (month === 12 || (month === 1 && day <= 10)) return 'christmas';
+    if (month === 10 && day >= 15) return 'halloween';
+    if ((month === 6 && day >= 21) || month === 7 || month === 8) return 'summer';
+    return 'none';
+  }
+
+  function applySeasonEffects() {
+    if (!seasonOverlay) return;
+    const active = seasonPref === 'auto' ? detectDateSeason() : seasonPref;
+    seasonOverlay.innerHTML = '';
+
+    const meta = {
+      christmas: { icon: '❄️', label: 'Święta' },
+      summer: { icon: '☀️', label: 'Lato' },
+      halloween: { icon: '🦇', label: 'Halloween' },
+      none: { icon: '✨', label: 'Zwykły' }
+    }[active] || { icon: '✨', label: 'Zwykły' };
+
+    const suffix = seasonPref === 'auto' ? ' (Auto)' : '';
+    if (btnSeasonHud) {
+      btnSeasonHud.textContent = meta.icon;
+      btnSeasonHud.title = `Pora roku: ${meta.label}${suffix} — kliknij, żeby zmienić!`;
+    }
+    if (btnSeasonTitle) {
+      btnSeasonTitle.textContent = `${meta.icon} ${meta.label}${suffix}`;
+    }
+
+    if (active === 'christmas') {
+      // Kolorowe świąteczne lampki wzdłuż górnej krawędzi
+      const lights = document.createElement('div');
+      lights.className = 'holiday-lights';
+      const bulbColors = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#ea80fc'];
+      for (let i = 0; i < 16; i += 1) {
+        const bulb = document.createElement('span');
+        bulb.className = 'holiday-bulb';
+        const col = bulbColors[i % bulbColors.length];
+        bulb.style.background = col;
+        bulb.style.color = col;
+        bulb.style.animationDelay = `${(i % 5) * 0.35}s`;
+        lights.appendChild(bulb);
+      }
+      seasonOverlay.appendChild(lights);
+
+      // Puszyste płatki śniegu spadające płynnie przez cały ekran
+      const flakes = ['❄', '❅', '✻', '•'];
+      for (let i = 0; i < 34; i += 1) {
+        const el = document.createElement('span');
+        el.className = 'snowflake';
+        el.textContent = flakes[i % flakes.length];
+        el.style.left = `${(i * 3.1 + Math.random() * 2.5) % 100}%`;
+        el.style.fontSize = `${12 + Math.floor(Math.random() * 14)}px`;
+        el.style.animationDuration = `${6 + Math.random() * 6}s`;
+        el.style.animationDelay = `${-Math.random() * 10}s`;
+        el.style.setProperty('--sway', `${(Math.random() > 0.5 ? 1 : -1) * (18 + Math.round(Math.random() * 28))}px`);
+        seasonOverlay.appendChild(el);
+      }
+    } else if (active === 'summer') {
+      // Uśmiechnięte, promienne letnie słoneczko z obracającymi się promieniami
+      const sun = document.createElement('div');
+      sun.className = 'summer-sun';
+      sun.innerHTML = `
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <g class="summer-sun-rays" stroke="#ff9800" stroke-width="5.5" stroke-linecap="round">
+            <line x1="50" y1="4" x2="50" y2="16"/>
+            <line x1="50" y1="84" x2="50" y2="96"/>
+            <line x1="4" y1="50" x2="16" y2="50"/>
+            <line x1="84" y1="50" x2="96" y2="50"/>
+            <line x1="17" y1="17" x2="26" y2="26"/>
+            <line x1="74" y1="74" x2="83" y2="83"/>
+            <line x1="83" y1="17" x2="74" y2="26"/>
+            <line x1="26" y1="74" x2="17" y2="83"/>
+          </g>
+          <circle cx="50" cy="50" r="24" fill="#ffd54f" stroke="#080808" stroke-width="3.2"/>
+          <circle cx="42" cy="46" r="2.6" fill="#080808"/>
+          <circle cx="58" cy="46" r="2.6" fill="#080808"/>
+          <path d="M42,55 Q50,62 58,55" fill="none" stroke="#080808" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="37" cy="52" r="3" fill="#ff8a80" opacity="0.6"/>
+          <circle cx="63" cy="52" r="3" fill="#ff8a80" opacity="0.6"/>
+        </svg>
+      `;
+      seasonOverlay.appendChild(sun);
+
+      for (let i = 0; i < 14; i += 1) {
+        const mote = document.createElement('span');
+        mote.className = 'sun-mote';
+        const size = 10 + Math.floor(Math.random() * 14);
+        mote.style.width = `${size}px`;
+        mote.style.height = `${size}px`;
+        mote.style.left = `${8 + Math.random() * 84}%`;
+        mote.style.top = `${10 + Math.random() * 75}%`;
+        mote.style.animationDuration = `${4 + Math.random() * 5}s`;
+        mote.style.animationDelay = `${-Math.random() * 5}s`;
+        seasonOverlay.appendChild(mote);
+      }
+    } else if (active === 'halloween') {
+      // Pomarańczowy księżyc i latające nietoperze!
+      const moon = document.createElement('div');
+      moon.className = 'halloween-moon';
+      seasonOverlay.appendChild(moon);
+
+      const batSvg = `
+        <svg viewBox="0 0 64 34" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32,14 C26,6 14,4 4,14 C10,16 14,22 14,26 C19,21 24,22 28,25 L32,30 L36,25 C40,22 45,21 50,26 C50,22 54,16 60,14 C50,4 38,6 32,14 Z"
+                fill="#1d1128" stroke="#080808" stroke-width="2" stroke-linejoin="round"/>
+          <polygon points="28,12 26,6 30,10" fill="#1d1128"/>
+          <polygon points="36,12 38,6 34,10" fill="#1d1128"/>
+          <circle cx="29.5" cy="15.5" r="1.6" fill="#ffca28"/>
+          <circle cx="34.5" cy="15.5" r="1.6" fill="#ffca28"/>
+        </svg>
+      `;
+      for (let i = 0; i < 8; i += 1) {
+        const bat = document.createElement('div');
+        bat.className = 'halloween-bat';
+        bat.innerHTML = batSvg;
+        bat.style.top = `${6 + i * 9 + Math.random() * 5}%`;
+        bat.style.animationDuration = `${7 + Math.random() * 5}s`;
+        bat.style.animationDelay = `${-Math.random() * 10}s`;
+        bat.style.setProperty('--bat-scale', `${0.75 + Math.random() * 0.55}`);
+        seasonOverlay.appendChild(bat);
+      }
+    }
+  }
+
+  function cycleSeasonMode() {
+    audio.click();
+    const idx = SEASON_ORDER.indexOf(seasonPref);
+    seasonPref = SEASON_ORDER[(idx + 1) % SEASON_ORDER.length];
+    try { localStorage.setItem('mlp_lab_season_pref', seasonPref); } catch (_) {}
+    applySeasonEffects();
+  }
+
+  if (btnSeasonHud) btnSeasonHud.addEventListener('click', cycleSeasonMode);
+  if (btnSeasonTitle) btnSeasonTitle.addEventListener('click', cycleSeasonMode);
+
   initStaticTools();
   syncMusicButtons();
+  applySeasonEffects();
 })();

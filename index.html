@@ -21,6 +21,7 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
   <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  <div id="season-overlay" class="season-overlay" aria-hidden="true"></div>
   <div id="day-banner" class="day-banner hidden" aria-live="polite">
     <div class="day-banner-card sketch-box">
       <strong id="day-banner-title">DZIEŃ 1</strong>
@@ -77,6 +78,7 @@
           <span class="lbl-full">🎬 WSTĘP (KOMIKS)</span>
           <span class="lbl-short">🎬 Komiks</span>
         </button>
+        <button id="btn-season-title" class="sketch-btn btn-small season-title-btn" title="Zmień pogodę / porę roku (Auto wykrywa Święta, Lato i Halloween!)">❄️ Święta (Auto)</button>
         <button id="btn-title-help" class="sketch-btn btn-blue mobile-only-btn">❓ Zasady</button>
       </div>
 
@@ -124,6 +126,7 @@
       </div>
 
       <div class="hud-controls">
+        <button id="btn-season" class="sketch-btn btn-small hud-icon-btn" title="Pora roku: Święta / Lato / Halloween / Auto" aria-label="Pora roku">❄️</button>
         <button id="btn-music" class="sketch-btn btn-small hud-icon-btn hide-narrow" title="Włącz / wyłącz muzyczkę" aria-label="Muzyka">🎵</button>
         <button id="btn-mute" class="sketch-btn btn-small hud-icon-btn" title="Włącz / wyłącz wszystkie dźwięki" aria-label="Dźwięk">🔊</button>
         <button id="btn-help" class="sketch-btn btn-small hud-icon-btn" title="Zasady gry" aria-label="Pomoc">❓</button>
@@ -298,7 +301,11 @@
               </button>
               <button id="btn-ask-work" class="sketch-btn btn-yellow btn-small">
                 <span class="lbl-full">💬 „Co robiłeś(aś)?”</span>
-                <span class="lbl-short">💬 Zapytaj</span>
+                <span class="lbl-short">💬 Praca</span>
+              </button>
+              <button id="btn-ask-chat" class="sketch-btn btn-green btn-small">
+                <span class="lbl-full">🗣️ Porozmawiaj</span>
+                <span class="lbl-short">🗣️ Pogadaj</span>
               </button>
               <button id="btn-scan-pony" class="sketch-btn btn-purple btn-small">
                 <span class="lbl-full">🧪 Skaner Magii</span>
