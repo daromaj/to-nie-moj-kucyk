@@ -378,6 +378,7 @@
     gameScreen.classList.remove('active');
     screenEl.classList.add('active');
     if (screenEl === titleScreen) {
+      window.haniaVoice?.stop();
       audio.stopMusic();
       renderTrophyShelf();
     }
@@ -577,9 +578,11 @@
     }
 
     playCutsceneSlideEffects(slide);
+    window.haniaVoice?.cutscene(slide.text);
   }
 
   function finishCutscene() {
+    window.haniaVoice?.stop();
     cutsceneModal.classList.add('hidden');
     state.cutsceneReplay = false;
     state.cutsceneKey = null;
@@ -905,6 +908,7 @@
         scannerResultPill.textContent = '⚠️ SKAN: Wykryto dziwną magię! Przyjrzyj się!';
         if (current.scannerReaction) {
           dialogueText.textContent = `„${current.scannerReaction}”`;
+          window.haniaVoice?.say(current, current.scannerReaction);
         }
         ponyStage.classList.remove('fake-glitch');
         void ponyStage.offsetWidth;
@@ -915,6 +919,7 @@
         scannerResultPill.textContent = '✅ SKAN: Czysty (sprawdź ID, Listę i Tel!)';
         if (current.scannerReaction) {
           dialogueText.textContent = `„${current.scannerReaction}”`;
+          window.haniaVoice?.say(current, current.scannerReaction);
         }
       }
     }, 680);
@@ -942,6 +947,7 @@
     state.pokeIndex = (state.pokeIndex || 0) + 1;
 
     pokeBubble.textContent = `💬 „${line}”`;
+    window.haniaVoice?.say(v, line);
     pokeBubble.classList.remove('hidden');
 
     // Krótka zaskoczona mina po puknięciu w szybkę!
@@ -994,6 +1000,7 @@
       btnScanPony.disabled = true;
       if (state.currentVisitor && state.currentVisitor.shutterReaction) {
         dialogueText.textContent = `(zza rolety) „${state.currentVisitor.shutterReaction}”`;
+      window.haniaVoice?.say(state.currentVisitor, state.currentVisitor.shutterReaction);
       }
       phoneTabBtn.classList.add('pulse-tab');
       if (dockPhoneBtn) dockPhoneBtn.classList.add('pulse-tab');
@@ -1520,6 +1527,7 @@
     visitorTag.classList.remove('tag-danger');
     visitorTag.textContent = 'Przy okienku';
     dialogueText.textContent = `„${visitor.greeting}”`;
+    window.haniaVoice?.say(visitor, visitor.greeting, 650);
 
     badgeStatusHint.textContent = 'Poproś kucyka o kartę';
     badgeContent.className = 'badge-empty';
@@ -1592,6 +1600,7 @@
     if (v.refusesBadge) {
       audio.weirdGlitch();
       dialogueText.textContent = `„${v.refuseBadgeLine}”`;
+      window.haniaVoice?.say(v, v.refuseBadgeLine);
       badgeStatusHint.textContent = '⚠️ Brak dokumentu!';
       badgeContent.className = 'badge-refused';
       badgeContent.innerHTML = '🚨 <strong>Kucyk NIE CHCE podać karty ID!</strong><br/><small>Prawdziwi pracownicy zawsze mają przy sobie kartę ID!</small>';
@@ -1608,6 +1617,7 @@
     audio.paper();
     if (v.badgeHandoverLine) {
       dialogueText.textContent = `„${v.badgeHandoverLine}”`;
+      window.haniaVoice?.say(v, v.badgeHandoverLine);
     }
     const cutieInfo = CUTIE_MARKS[v.badge.cutieMark];
 
@@ -1679,6 +1689,7 @@
       audio.click();
     }
     dialogueText.textContent = `„${state.currentVisitor.workAnswer}”`;
+    window.haniaVoice?.say(state.currentVisitor, state.currentVisitor.workAnswer);
     btnAskWork.disabled = true;
     btnAskWork.classList.add('btn-done-check');
   }
@@ -1700,6 +1711,7 @@
     }
 
     dialogueText.textContent = `„${line}”`;
+    window.haniaVoice?.say(v, line);
 
     if (btnAskChat) {
       const fullLbl = btnAskChat.querySelector('.lbl-full');
@@ -1731,6 +1743,7 @@
     audio.approve();
     if (!v.isExperiment && v.exitLine) {
       dialogueText.textContent = `„${v.exitLine}”`;
+      window.haniaVoice?.say(v, v.exitLine);
     }
     if (state.turnTimeout) {
       clearTimeout(state.turnTimeout);

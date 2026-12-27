@@ -45,6 +45,7 @@ class LabAudio {
   toggleMute() {
     this.muted = !this.muted;
     if (this.muted) {
+      window.haniaVoice?.stop();
       this.stopMusic();
     } else if (this.musicEnabled && this.musicPlaying) {
       this._scheduleMusic();
@@ -130,6 +131,7 @@ class LabAudio {
     this.musicTimer = setInterval(() => {
       if (this.muted || !this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
       const isBoss = this.musicMood === 'boss';
+      const duck = this.ducked ? 0.35 : 1;
       const mel = isBoss ? bossMelody : normalMelody;
       const bas = isBoss ? bossBass : normalBass;
       const i = this.musicStep % mel.length;
@@ -139,16 +141,16 @@ class LabAudio {
       const bNote = bas[i];
       if (mNote > 0) {
         // Tajemnicza, lekko przytłumiona melodia jak z nocnej pozytywki
-        this.playTone(mNote, isBoss ? 0.14 : 0.28, isBoss ? 'sawtooth' : 'sine', isBoss ? 0.036 : 0.034, null, isBoss ? 1400 : 1650);
+        this.playTone(mNote, isBoss ? 0.14 : 0.28, isBoss ? 'sawtooth' : 'sine', (isBoss ? 0.036 : 0.034) * duck, null, isBoss ? 1400 : 1650);
       }
       if (bNote > 0) {
         // Głęboki, mroczny bas
-        this.playTone(bNote, isBoss ? 0.18 : 0.42, 'triangle', isBoss ? 0.06 : 0.052, null, 420);
+        this.playTone(bNote, isBoss ? 0.18 : 0.42, 'triangle', (isBoss ? 0.06 : 0.052) * duck, null, 420);
       }
       if (!isBoss) {
         const chord = normalChords[i % normalChords.length];
         if (chord) {
-          chord.forEach(n => this.playTone(n, 0.55, 'sine', 0.015, null, 900));
+          chord.forEach(n => this.playTone(n, 0.55, 'sine', 0.015 * duck, null, 900));
         }
         if (i % 8 === 4) {
           this.playNoise(0.04, 0.008, 3200, 'bandpass');
